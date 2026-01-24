@@ -5,8 +5,8 @@ with open("README.md", "r", encoding="utf-8") as fh:
 
 setup(
     name="nswgame-downloader",
-    version="0.1.0",
-    author="Your Name",
+    version="1.0.1",
+    author="Rafał Stępień",
     description="Cross-platform GUI application for downloading games from nswgame.com via JDownloader2",
     long_description=long_description,
     long_description_content_type="text/markdown",

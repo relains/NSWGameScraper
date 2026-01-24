@@ -124,6 +124,73 @@ class NewTab(QWidget):
 
 3. Update `app/models/__init__.py` ApplicationConfig dataclass
 
+### Working with JDownloader2 API
+
+The JDownloaderClient provides several methods for interacting with JDownloader2:
+
+#### Basic Operations
+```python
+from app.services import JDownloaderClient
+
+# Initialize client
+jd_client = JDownloaderClient(
+    email="your@email.com",
+    password="password",
+    local_url="http://localhost:3128"
+)
+
+# Add links
+jd_client.add_links(
+    links=["http://example.com/file1.zip", "http://example.com/file2.zip"],
+    package_name="My Package"
+)
+```
+
+#### Post-Processing Operations
+
+```python
+# Query LinkGrabber for all packages and links
+packages = jd_client.query_linkgrabber()
+for pkg_data in packages:
+    package = pkg_data['package']
+    links = pkg_data['links']
+    print(f"Package: {package['name']}, Links: {len(links)}")
+
+# Remove offline/inactive links
+removed_count = jd_client.remove_offline_links()
+print(f"Removed {removed_count} offline links")
+
+# Normalize duplicate files by size for multi-source downloading
+stats = jd_client.normalize_duplicate_files_by_size()
+print(f"Normalized {stats['files_renamed']} files across {stats['packages_processed']} packages")
+```
+
+#### How Duplicate File Normalization Works
+
+When you have multiple mirrors of the same file:
+1. The system groups files by their exact byte size within each package
+2. Files with identical sizes are likely the same file from different sources
+3. All duplicates are renamed to match the first filename
+4. JDownloader2 recognizes files with matching names and sizes as the same file
+5. This enables multi-source downloading (downloading chunks from multiple servers)
+
+**Example:**
+```python
+# Before normalization:
+# - game.nsp (5.2 GB)
+# - game_mirror1.nsp (5.2 GB)
+# - game_copy.nsp (5.2 GB)
+
+stats = jd_client.normalize_duplicate_files_by_size()
+
+# After normalization:
+# - game.nsp (5.2 GB)
+# - game.nsp (5.2 GB)  [renamed from game_mirror1.nsp]
+# - game.nsp (5.2 GB)  [renamed from game_copy.nsp]
+#
+# JDownloader2 now downloads from all 3 sources simultaneously!
+```
+
 ### Adding Logging to New Component
 
 ```python

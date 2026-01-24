@@ -30,30 +30,133 @@ class SettingsDialog(QDialog):
         super().__init__(parent)
         self.config = config
         self.setWindowTitle("Settings")
-        self.setGeometry(100, 100, 600, 400)
+        self.setGeometry(100, 100, 600, 550)
         self.init_ui()
     
     def init_ui(self):
         """Initialize UI components."""
-        layout = QVBoxLayout()
+        from PyQt6.QtWidgets import QFormLayout, QGroupBox
         
+        layout = QVBoxLayout()
+        layout.setSpacing(10)
+        
+        # Create scroll area for settings
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll_widget = QWidget()
+        scroll_layout = QVBoxLayout(scroll_widget)
+        scroll_layout.setSpacing(15)
+        scroll_layout.setContentsMargins(10, 10, 10, 10)
 
         # FlareSolverr Settings
-        layout.addWidget(QLabel("\nFlareSolverr Configuration (Optional)"))
-        layout.addWidget(QLabel("Leave empty if you don't use FlareSolverr:"))
+        flare_group = QGroupBox("FlareSolverr Configuration (Optional)")
+        flare_layout = QFormLayout()
+        flare_layout.setSpacing(8)
         
-        layout.addWidget(QLabel("FlareSolverr URL:"))
         self.flaresolverr_url_input = QLineEdit(self.config.flaresolverr_url or "")
         self.flaresolverr_url_input.setPlaceholderText("http://localhost:8191 (optional)")
-        layout.addWidget(self.flaresolverr_url_input)
+        flare_layout.addRow("URL:", self.flaresolverr_url_input)
+        
+        flare_group.setLayout(flare_layout)
+        scroll_layout.addWidget(flare_group)
         
         # JDownloader Settings
-        layout.addWidget(QLabel("\nJDownloader2 Configuration (Local API)"))
+        jd_group = QGroupBox("JDownloader2 Configuration")
+        jd_layout = QFormLayout()
+        jd_layout.setSpacing(8)
         
-        layout.addWidget(QLabel("Local API URL:"))
         self.jd_url_input = QLineEdit(self.config.jdownloader_local_url)
         self.jd_url_input.setPlaceholderText("http://localhost:3128")
-        layout.addWidget(self.jd_url_input)
+        jd_layout.addRow("Local API URL:", self.jd_url_input)
+        
+        jd_group.setLayout(jd_layout)
+        scroll_layout.addWidget(jd_group)
+        
+        # My.JDownloader Cloud API
+        myjd_group = QGroupBox("My.JDownloader Cloud API (Optional)")
+        myjd_layout = QFormLayout()
+        myjd_layout.setSpacing(8)
+        
+        self.myjd_email_input = QLineEdit(self.config.myjd_email or "")
+        self.myjd_email_input.setPlaceholderText("your_email@example.com")
+        myjd_layout.addRow("Email:", self.myjd_email_input)
+        
+        self.myjd_password_input = QLineEdit(self.config.myjd_password or "")
+        self.myjd_password_input.setPlaceholderText("Your password")
+        self.myjd_password_input.setEchoMode(QLineEdit.EchoMode.Password)
+        myjd_layout.addRow("Password:", self.myjd_password_input)
+        
+        self.myjd_device_input = QLineEdit(self.config.myjd_device_name or "")
+        self.myjd_device_input.setPlaceholderText("NSWGameScraper")
+        myjd_layout.addRow("Device Name:", self.myjd_device_input)
+        
+        myjd_group.setLayout(myjd_layout)
+        scroll_layout.addWidget(myjd_group)
+        
+        # Application Settings
+        app_group = QGroupBox("Application Settings")
+        app_layout = QFormLayout()
+        app_layout.setSpacing(8)
+        
+        self.log_level_combo = QComboBox()
+        self.log_level_combo.addItems(["DEBUG", "INFO", "WARNING", "ERROR"])
+        self.log_level_combo.setCurrentText(self.config.app_log_level)
+        app_layout.addRow("Log Level:", self.log_level_combo)
+        
+        self.theme_combo = QComboBox()
+        self.theme_combo.addItems(["dark", "light"])
+        self.theme_combo.setCurrentText(self.config.app_theme)
+        app_layout.addRow("Theme:", self.theme_combo)
+        
+        app_group.setLayout(app_layout)
+        scroll_layout.addWidget(app_group)
+        
+        # Download Settings
+        download_group = QGroupBox("Download Settings")
+        download_layout = QFormLayout()
+        download_layout.setSpacing(8)
+        
+        self.timeout_spin = QSpinBox()
+        self.timeout_spin.setRange(30, 3600)
+        self.timeout_spin.setSuffix(" sec")
+        self.timeout_spin.setValue(self.config.download_timeout)
+        download_layout.addRow("Timeout:", self.timeout_spin)
+        
+        self.retry_spin = QSpinBox()
+        self.retry_spin.setRange(1, 10)
+        self.retry_spin.setValue(self.config.retry_attempts)
+        download_layout.addRow("Retry Attempts:", self.retry_spin)
+        
+        self.retry_delay_spin = QSpinBox()
+        self.retry_delay_spin.setRange(1, 60)
+        self.retry_delay_spin.setSuffix(" sec")
+        self.retry_delay_spin.setValue(self.config.retry_delay)
+        download_layout.addRow("Retry Delay:", self.retry_delay_spin)
+        
+        download_group.setLayout(download_layout)
+        scroll_layout.addWidget(download_group)
+        
+        # Normalization Settings
+        norm_group = QGroupBox("File Normalization")
+        norm_layout = QFormLayout()
+        norm_layout.setSpacing(8)
+        
+        tolerance_container = QHBoxLayout()
+        self.tolerance_spin = QSpinBox()
+        self.tolerance_spin.setRange(0, 10)
+        self.tolerance_spin.setValue(int(self.config.normalize_size_tolerance))
+        self.tolerance_spin.setSuffix("%")
+        tolerance_container.addWidget(self.tolerance_spin)
+        tolerance_container.addWidget(QLabel("(e.g., 3% allows 3.7 GB ≈ 3.701 GB)"))
+        tolerance_container.addStretch()
+        
+        norm_layout.addRow("Size Tolerance:", tolerance_container)
+        
+        norm_group.setLayout(norm_layout)
+        scroll_layout.addWidget(norm_group)
+        
+        scroll.setWidget(scroll_widget)
+        layout.addWidget(scroll)
         
         # Buttons
         button_layout = QHBoxLayout()
@@ -70,7 +173,6 @@ class SettingsDialog(QDialog):
         button_layout.addWidget(save_btn)
         button_layout.addWidget(cancel_btn)
         
-        layout.addStretch()
         layout.addLayout(button_layout)
         
         self.setLayout(layout)
@@ -102,8 +204,17 @@ class SettingsDialog(QDialog):
     
     def get_config(self):
         """Get updated configuration."""
-        self.config.flaresolverr_url = self.flaresolverr_url_input.text()
+        self.config.flaresolverr_url = self.flaresolverr_url_input.text() or None
         self.config.jdownloader_local_url = self.jd_url_input.text()
+        self.config.myjd_email = self.myjd_email_input.text() or None
+        self.config.myjd_password = self.myjd_password_input.text() or None
+        self.config.myjd_device_name = self.myjd_device_input.text() or None
+        self.config.app_log_level = self.log_level_combo.currentText()
+        self.config.app_theme = self.theme_combo.currentText()
+        self.config.download_timeout = self.timeout_spin.value()
+        self.config.retry_attempts = self.retry_spin.value()
+        self.config.retry_delay = self.retry_delay_spin.value()
+        self.config.normalize_size_tolerance = float(self.tolerance_spin.value())
         return self.config
 
 
@@ -456,7 +567,19 @@ class SearchTab(QWidget):
             
             # Add to download queue in main window
             parent.add_download_task(task)
-            QMessageBox.information(self, "Added", f"Added {game.title} to queue")
+            
+            # Create auto-closing message box
+            from PyQt6.QtCore import QTimer
+            msg = QMessageBox(self)
+            msg.setIcon(QMessageBox.Icon.Information)
+            msg.setWindowTitle("Added")
+            msg.setText(f"Added {game.title} to queue\n\n(Auto-closing in 5 seconds)")
+            msg.setStandardButtons(QMessageBox.StandardButton.Ok)
+            
+            # Auto-close after 5 seconds
+            QTimer.singleShot(5000, msg.close)
+            
+            msg.exec()
             self.status_label.setText("Ready")
         else:
             QMessageBox.warning(self, "Error", "Could not add to queue")
@@ -485,7 +608,8 @@ class MainWindow(QMainWindow):
             email=self.config.myjd_email or "",
             password=self.config.myjd_password or "",
             local_url=self.config.jdownloader_local_url,
-            device_name=self.config.myjd_device_name or None
+            device_name=self.config.myjd_device_name or None,
+            normalize_size_tolerance=self.config.normalize_size_tolerance
         )
         self.scraper = NSWGameScraper(self.flaresolverr)
         

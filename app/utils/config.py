@@ -38,6 +38,9 @@ DB_PATH=./data/nswgame.db
 DOWNLOAD_TIMEOUT=300
 RETRY_ATTEMPTS=3
 RETRY_DELAY=5
+
+# Normalization Settings
+NORMALIZE_SIZE_TOLERANCE=3.0
 """
     
     try:
@@ -85,6 +88,7 @@ def load_config() -> ApplicationConfig:
     download_timeout = int(os.getenv("DOWNLOAD_TIMEOUT", "300"))
     retry_attempts = int(os.getenv("RETRY_ATTEMPTS", "3"))
     retry_delay = int(os.getenv("RETRY_DELAY", "5"))
+    normalize_size_tolerance = float(os.getenv("NORMALIZE_SIZE_TOLERANCE", "3.0"))
     
     config = ApplicationConfig(
         jdownloader_local_url=jdownloader_local_url,
@@ -99,6 +103,7 @@ def load_config() -> ApplicationConfig:
         download_timeout=download_timeout,
         retry_attempts=retry_attempts,
         retry_delay=retry_delay,
+        normalize_size_tolerance=normalize_size_tolerance,
     )
     
     logger.debug(f"Configuration loaded: FlareSolverr={flaresolverr_url}")
@@ -136,6 +141,9 @@ DB_PATH={config.db_path}
 DOWNLOAD_TIMEOUT={config.download_timeout}
 RETRY_ATTEMPTS={config.retry_attempts}
 RETRY_DELAY={config.retry_delay}
+
+# Normalization Settings
+NORMALIZE_SIZE_TOLERANCE={config.normalize_size_tolerance}
 """
     
     with open(path, "w") as f:

@@ -11,6 +11,8 @@ A cross-platform desktop application for downloading games from nswgame.com via 
 - 📦 Standalone executables available - no Python installation needed
 - 🔐 Secure credential management
 - 🔄 Intelligent mirror selection - automatically creates separate packages for each download source
+- 🧹 **Automatic link cleanup** - removes offline/inactive links after adding to JDownloader2
+- 🔗 **Duplicate file detection** - identifies and normalizes files with identical sizes for multi-source downloading
 - ⚙️ Configurable settings for all services
 
 ## Requirements
@@ -103,7 +105,43 @@ This will start FlareSolverr on port 8191 and make it accessible to the applicat
 3. **View Details**: Click "Download" button to see available download options and mirrors
 4. **Select Options**: Choose which game components to download (Base Game, Updates, DLC)
 5. **Download**: Click "Download Selected" - links will be added to JDownloader2 with intelligent mirror management
-6. **Manage in JD2**: JDownloader2 will automatically select the best available mirror for each download
+6. **Automatic Processing**: After adding links, the application will:
+   - Remove any offline/inactive links automatically
+   - Detect files with identical sizes within each package
+   - Normalize duplicate file names so JDownloader2 can use multi-source downloading
+7. **Manage in JD2**: JDownloader2 will automatically select the best available mirror for each download
+
+## Post-Download Processing
+
+After adding links to JDownloader2, the application automatically performs:
+
+### Offline Link Removal
+- Queries all added links to check their availability status
+- Removes any links marked as `OFFLINE` or `TEMP_OFFLINE`
+- Keeps your download queue clean and ready
+
+### Duplicate File Normalization
+- Within each package, groups files by their exact size
+- When multiple files have identical sizes (likely the same file from different mirrors):
+  - Uses the first filename as the canonical name
+  - Renames all other files to match
+  - This enables JDownloader2's multi-source downloading feature
+  - Results in faster downloads by using multiple mirrors simultaneously
+
+**Example:**
+```
+Before normalization:
+- game.nsp (5.2 GB)
+- game_mirror1.nsp (5.2 GB)
+- game_copy.nsp (5.2 GB)
+
+After normalization:
+- game.nsp (5.2 GB)
+- game.nsp (5.2 GB)  [renamed from game_mirror1.nsp]
+- game.nsp (5.2 GB)  [renamed from game_copy.nsp]
+
+JDownloader2 now recognizes these as the same file and downloads from all sources!
+```
 
 ## Architecture
 

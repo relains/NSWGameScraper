@@ -4,7 +4,7 @@ from PyQt6.QtCore import QThread, pyqtSignal, QObject
 from typing import List, Optional, Dict, Any
 from app.models import Game, DownloadTask, ScraperResult
 from app.services import FlareSolverrClient, NSWGameScraper, JDownloaderClient
-from app.utils import logger
+from app.utils import logger, JDownloaderException
 import json
 
 
@@ -120,6 +120,17 @@ class DownloadWorker(QThread):
                     if cf_cookies and cf_headers:
                         logger.debug(f"Will send with CF cookies via API")
                     
+                    # Quick pre-check: if no API is available/configured, skip API entirely
+                    api_available = False
+                    try:
+                        api_available = self.jdownloader.health_check()
+                    except Exception as hc_error:
+                        logger.debug(f"Health check error: {hc_error}")
+                        api_available = False
+                    if not api_available:
+                        logger.info("JDownloader API not configured/available; saving crawljob directly")
+                        raise JDownloaderException("API not available")
+                    
                     # Check if we have grouped download options
                     if self.task.selected_options:
                         logger.debug(f"Adding packages with mirror selection...")
@@ -128,6 +139,7 @@ class DownloadWorker(QThread):
                         total_links = 0
                         total_to_add = sum(len(opt.links) for opt in self.task.selected_options)
                         
+                        api_fatal_failure = False
                         for option in self.task.selected_options:
                             # For each option, create one package PER LINK (mirror)
                             # This way JD2 sees multiple packages with same name = mirrors/variants
@@ -158,13 +170,36 @@ class DownloadWorker(QThread):
                                         logger.warning(f"Failed to add mirror for '{package_name}'")
                                 except Exception as e:
                                     logger.error(f"Error adding mirror to '{package_name}': {e}")
+                                    # If API method is now disabled, stop trying further mirrors
+                                    api_fatal_failure = True
+                                    break
+                            if api_fatal_failure:
+                                break
                         
-                        if success_count > 0:
+                        if success_count > 0 and not api_fatal_failure:
                             self.progress_update.emit(f"Successfully added {total_links} mirrors!")
                             logger.info(f"Successfully added {total_links} mirrors across {len(self.task.selected_options)} package(s)")
+                            
+                            # Post-processing: clean up offline links and normalize duplicates
+                            try:
+                                self.progress_update.emit("Cleaning up offline links...")
+                                offline_removed = self.jdownloader.remove_offline_links()
+                                if offline_removed > 0:
+                                    logger.info(f"Removed {offline_removed} offline links")
+                                    self.progress_update.emit(f"Removed {offline_removed} offline links")
+                                
+                                self.progress_update.emit("Normalizing duplicate files by size...")
+                                stats = self.jdownloader.normalize_duplicate_files_by_size()
+                                if stats['files_renamed'] > 0:
+                                    logger.info(f"Normalized {stats['files_renamed']} duplicate files across {stats['packages_processed']} packages")
+                                    self.progress_update.emit(f"Normalized {stats['files_renamed']} duplicate files")
+                            except Exception as cleanup_error:
+                                logger.warning(f"Post-processing failed (non-fatal): {cleanup_error}")
+                                # Don't fail the entire operation if cleanup fails
+                            
                             self.download_completed.emit(self.task)
                         else:
-                            raise Exception(f"Failed to add any mirrors")
+                            raise Exception(f"Failed to add any mirrors via API")
                     else:
                         # Fallback: single package with all links
                         success = self.jdownloader.add_links(
@@ -176,6 +211,24 @@ class DownloadWorker(QThread):
                         
                         if success:
                             logger.info(f"Successfully added {len(self.task.links)} links to JDownloader2 via API")
+                            
+                            # Post-processing: clean up offline links and normalize duplicates
+                            try:
+                                self.progress_update.emit("Cleaning up offline links...")
+                                offline_removed = self.jdownloader.remove_offline_links()
+                                if offline_removed > 0:
+                                    logger.info(f"Removed {offline_removed} offline links")
+                                    self.progress_update.emit(f"Removed {offline_removed} offline links")
+                                
+                                self.progress_update.emit("Normalizing duplicate files by size...")
+                                stats = self.jdownloader.normalize_duplicate_files_by_size()
+                                if stats['files_renamed'] > 0:
+                                    logger.info(f"Normalized {stats['files_renamed']} duplicate files across {stats['packages_processed']} packages")
+                                    self.progress_update.emit(f"Normalized {stats['files_renamed']} duplicate files")
+                            except Exception as cleanup_error:
+                                logger.warning(f"Post-processing failed (non-fatal): {cleanup_error}")
+                                # Don't fail the entire operation if cleanup fails
+                            
                             self.download_completed.emit(self.task)
                         else:
                             raise Exception("API returned success=False")

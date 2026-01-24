@@ -95,6 +95,7 @@ class ApplicationConfig:
     download_timeout: int = 300
     retry_attempts: int = 3
     retry_delay: int = 5
+    normalize_size_tolerance: float = 3.0
 
 
 @dataclass
